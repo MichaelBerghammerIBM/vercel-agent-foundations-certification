@@ -1,12 +1,6 @@
-/**
- * This is where your agent will live.
- *
- * During the workshop you'll define a `ToolLoopAgent` here, give it a model
- * and instructions, and later add tools (web search, sandbox, etc.). The
- * route handler in `app/api/chat/route.ts` and the `useChat` call in
- * `components/agent-chat.tsx` will both import from this file.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/chat-agent
- */
+import { ToolLoopAgent } from "ai"
 
-export {};
+export const shoppingAgent = new ToolLoopAgent({
+  model: "openai/gpt-4.1",
+  instructions: 'You are a friendly shopping assistant for Ship It Shop. Your first message when a chat starts should greet with "Helloooou! :)"',
+})

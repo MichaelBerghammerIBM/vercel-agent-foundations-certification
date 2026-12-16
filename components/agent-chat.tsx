@@ -1,21 +1,9 @@
-"use client";
+"use client"
 
-/**
- * Welcome! This is the chat panel you will edit for the workshop!
- *
- * During the workshop you'll connect it to a real agent: swap the
- * local `useState` for `useChat` from the AI SDK, point the form
- * at `sendMessage`, and render each message's `parts` inside
- * `<ConversationContent>`.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/chat-agent
- */
-import { useState } from "react";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
+import { useChat } from "@ai-sdk/react"
+import { useState } from "react"
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
 import {
   PromptInput,
   PromptInputBody,
@@ -24,17 +12,42 @@ import {
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
-} from "@/components/ai-elements/prompt-input";
+} from "@/components/ai-elements/prompt-input"
 
 export function AgentChat() {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState("")
 
-  const handleSubmit = (message: PromptInputMessage) => {};
+  const { messages, sendMessage, status, stop, error } = useChat()
+
+  const handleSubmit = (message: PromptInputMessage) => {
+    if (!message.text?.trim()) return
+    sendMessage({ text: message.text })
+    setInput("")
+  }
+
+  const isBusy = status === "submitted" || status === "streaming"
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>{null}</ConversationContent>
+        <ConversationContent>
+          {messages.map((message) => (
+            <Message
+              from={message.role}
+              key={message.id}
+            >
+              <MessageContent>{message.parts.map((part, i) => (part.type === "text" ? <MessageResponse key={i}>{part.text}</MessageResponse> : null))}</MessageContent>
+            </Message>
+          ))}
+          {error && (
+            <p
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              Something went wrong. Please try again.
+            </p>
+          )}
+        </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
@@ -49,10 +62,14 @@ export function AgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status="ready" disabled={!input.trim()} />
+            <PromptInputSubmit
+              status={status}
+              onStop={stop}
+              disabled={!isBusy && !input.trim()}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>
     </div>
-  );
+  )
 }

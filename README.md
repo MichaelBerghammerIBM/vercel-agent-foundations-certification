@@ -31,22 +31,22 @@ The storefront only needs `BYPASS_SECRET` to run. Once you start the agent chapt
 
 ## Environment variables
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `BYPASS_SECRET` | Yes | Vercel deployment-protection bypass secret. Sent as the `x-vercel-protection-bypass` header (and query param) on every Swag Store API call. Server-only — never give it a `NEXT_PUBLIC_` prefix. |
-| `API_BASE_URL` | No | Override the backend API base URL. Defaults to `https://vercel-agentic-swag-store-api.vercel.app/api`. |
-| `AI_GATEWAY_API_KEY` | Optional (local) | Vercel AI Gateway API key. Not needed when linked to a Vercel project via `vercel link` / OIDC. |
-| `NEXT_PUBLIC_SITE_URL` | No | Public site URL used for metadata. Defaults to `http://localhost:3000`. |
+| Variable               | Required         | Purpose                                                                                                                                                                                          |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BYPASS_SECRET`        | Yes              | Vercel deployment-protection bypass secret. Sent as the `x-vercel-protection-bypass` header (and query param) on every Swag Store API call. Server-only — never give it a `NEXT_PUBLIC_` prefix. |
+| `API_BASE_URL`         | No               | Override the backend API base URL. Defaults to `https://vercel-agentic-swag-store-api.vercel.app/api`.                                                                                           |
+| `AI_GATEWAY_API_KEY`   | Optional (local) | Vercel AI Gateway API key. Not needed when linked to a Vercel project via `vercel link` / OIDC.                                                                                                  |
+| `NEXT_PUBLIC_SITE_URL` | No               | Public site URL used for metadata. Defaults to `http://localhost:3000`.                                                                                                                          |
 
 `.env.local` is gitignored; `.env.example` is the redacted template.
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start the dev server on http://localhost:3000 |
-| `pnpm build` | Production build |
-| `pnpm start` | Serve the production build |
+| Command      | Description                                   |
+| ------------ | --------------------------------------------- |
+| `pnpm dev`   | Start the dev server on http://localhost:3000 |
+| `pnpm build` | Production build                              |
+| `pnpm start` | Serve the production build                    |
 
 There is no test framework configured.
 
