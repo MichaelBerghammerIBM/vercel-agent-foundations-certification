@@ -1,4 +1,5 @@
-import { ToolLoopAgent } from "ai"
+import { isStepCount, ToolLoopAgent } from "ai"
+import { searchProducts } from "@/lib/tools"
 
 export const SHOPPING_INSTRUCTIONS = `You are the Ship It Shop assistant, a friendly helper inside the store's chat panel.
 
@@ -21,4 +22,6 @@ Tone
 export const shoppingAgent = new ToolLoopAgent({
   model: "openai/gpt-4.1",
   instructions: SHOPPING_INSTRUCTIONS,
+  tools: { searchProducts },
+  stopWhen: isStepCount(6),
 })

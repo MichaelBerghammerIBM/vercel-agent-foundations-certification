@@ -19,13 +19,13 @@ export function AgentChat() {
 
   const { messages, sendMessage, status, stop, error } = useChat()
 
+  const isBusy = status === "submitted" || status === "streaming"
+
   const handleSubmit = (message: PromptInputMessage) => {
-    if (!message.text?.trim()) return
+    if (isBusy || !message.text?.trim()) return
     sendMessage({ text: message.text })
     setInput("")
   }
-
-  const isBusy = status === "submitted" || status === "streaming"
 
   return (
     <div className="flex h-full min-h-0 flex-col">
