@@ -1,6 +1,6 @@
 import { tool } from "ai"
 import { z } from "zod"
-import { ApiRequestError, getProducts } from "@/lib/api"
+import { ApiRequestError, getCategories, getProducts } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
 
 export type ProductSummary = {
@@ -32,7 +32,7 @@ export const searchProducts = tool({
       .max(50)
       .optional()
       .describe(
-        "Category slug to narrow results. Only use slugs known from store data, never guess.",
+        "Category slug to narrow results. Use a slug from getAllCategories, never guess.",
       ),
     limit: z
       .number()
@@ -63,7 +63,13 @@ export const searchProducts = tool({
         page,
       })
       if (products.length === 0) {
-        return { status: "empty", message: "No products matched that search." }
+        return {
+          status: "empty",
+          message:
+            page > 1
+              ? "No more products match this search."
+              : "No products matched that search.",
+        }
       }
       return {
         status: "ok",
@@ -72,7 +78,7 @@ export const searchProducts = tool({
           name: p.name,
           price: formatPrice(p.price, p.currency),
           image: p.images[0] ?? null,
-          href: `/products/${p.id}`,
+          href: `/products/${encodeURIComponent(p.id)}`,
         })),
         mayHaveMore: products.length === limit,
       }
@@ -84,6 +90,48 @@ export const searchProducts = tool({
       return {
         status: "error",
         message: "The product search is unavailable right now.",
+      }
+    }
+  },
+})
+
+export type CategorySummary = {
+  slug: string
+  name: string
+  productCount: number
+}
+
+export type GetAllCategoriesResult =
+  | { status: "ok"; categories: CategorySummary[] }
+  | { status: "empty"; message: string }
+  | { status: "error"; message: string }
+
+export const getAllCategories = tool({
+  description:
+    "List the store's current product categories (slug, name, product count). Use it when the shopper asks what the store sells, and before filtering searchProducts by category when you don't already know the exact slug.",
+  inputSchema: z.object({}),
+  execute: async (): Promise<GetAllCategoriesResult> => {
+    try {
+      const categories = await getCategories()
+      if (categories.length === 0) {
+        return { status: "empty", message: "No categories are available." }
+      }
+      return {
+        status: "ok",
+        categories: categories.map((c) => ({
+          slug: c.slug,
+          name: c.name,
+          productCount: c.productCount,
+        })),
+      }
+    } catch (error) {
+      console.error(
+        "getAllCategories failed:",
+        error instanceof ApiRequestError ? `${error.status} ${error.code}` : error,
+      )
+      return {
+        status: "error",
+        message: "The category list is unavailable right now.",
       }
     }
   },
