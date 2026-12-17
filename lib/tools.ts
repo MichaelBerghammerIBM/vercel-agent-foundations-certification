@@ -4,7 +4,7 @@ import { z } from "zod"
 import { ApiRequestError, getCategories, getOrder, getProductById, getProducts, getProductStock } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
 import { returnFlow } from "@/lib/workflows/return-flow"
-import { RETURNABLE_STATUSES } from "@/lib/types"
+import { type OrderStatus, RETURNABLE_STATUSES } from "@/lib/types"
 
 function toolError(error: unknown, action: string) {
   console.error(`Tool failed while ${action}:`, error instanceof ApiRequestError ? `${error.status} ${error.code}` : error)
@@ -158,6 +158,13 @@ export const getProductDetails = tool({
   },
 })
 
+// Shopper-facing wording per order status; the API's status names mean little to shoppers.
+const NOT_RETURNABLE_MESSAGES: Record<OrderStatus, string> = {
+  paid: "This order hasn't shipped yet, so it can't be returned. You can contact support to cancel it instead.",
+  cancelled: "This order was cancelled, so there's nothing to return.",
+  fulfilled: "This order can be returned.",
+}
+
 export type ReturnOrderResult =
   | { status: "ok"; orderId: string; runId: string; message: string }
   | { status: "not_found"; message: string }
@@ -183,7 +190,7 @@ export const returnOrder = tool({
       if (!RETURNABLE_STATUSES.includes(order.status)) {
         return {
           status: "not_eligible",
-          message: `This order is ${order.status} and can't be returned.`,
+          message: NOT_RETURNABLE_MESSAGES[order.status],
         }
       }
       const run = await start(returnFlow, [order.id, reason])
