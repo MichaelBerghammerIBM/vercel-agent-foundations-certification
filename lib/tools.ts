@@ -2,7 +2,7 @@ import { tool } from "ai"
 import { z } from "zod"
 import { ApiRequestError, createReturn, getCategories, getOrder, getProductById, getProducts, getProductStock, notifyReturnInProcess, preauthorizeRefund } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
-import type { OrderStatus } from "@/lib/types"
+import { RETURNABLE_STATUSES } from "@/lib/types"
 
 function toolError(error: unknown, action: string) {
   console.error(`Tool failed while ${action}:`, error instanceof ApiRequestError ? `${error.status} ${error.code}` : error)
@@ -155,8 +155,6 @@ export const getProductDetails = tool({
     }
   },
 })
-
-const RETURNABLE_STATUSES: OrderStatus[] = ["paid", "shipped", "delivered"]
 
 export type ReturnOrderResult =
   | { status: "ok"; returnId: string; returnStatus: string; refundAmount: string }
