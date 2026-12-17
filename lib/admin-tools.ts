@@ -1,8 +1,9 @@
 import { tool } from "ai"
 import { z } from "zod"
-import { getBackOfficeReturns, getBackOfficeSupportTickets } from "@/lib/api"
+import { ApiRequestError, getBackOfficeReturns, getBackOfficeSales, getBackOfficeStock, getBackOfficeSupportTickets } from "@/lib/api"
 import { formatDate, formatPrice } from "@/lib/format"
 import { toolError } from "@/lib/tool-error"
+import { productIdSchema } from "@/lib/tools"
 
 const date = z.iso.date()
 
@@ -29,7 +30,14 @@ type TicketSummary = {
 }
 
 export type GetSupportTicketsResult =
-  | { status: "ok"; from: string; to: string; count: number; mayBeTruncated: boolean; tickets: TicketSummary[] }
+  | {
+      status: "ok"
+      from: string
+      to: string
+      count: number
+      mayBeTruncated: boolean
+      tickets: TicketSummary[]
+    }
   | { status: "empty"; from: string; to: string; message: string }
   | { status: "error"; message: string }
 
@@ -55,7 +63,12 @@ export const getSupportTickets = tool({
     try {
       const { data, meta } = await getBackOfficeSupportTickets(input)
       if (data.length === 0) {
-        return { status: "empty", from: formatDate(meta.from), to: formatDate(meta.to), message: "No tickets match these filters in this date range." }
+        return {
+          status: "empty",
+          from: formatDate(meta.from),
+          to: formatDate(meta.to),
+          message: "No tickets match these filters in this date range.",
+        }
       }
       return {
         status: "ok",
@@ -96,7 +109,14 @@ type ReturnSummary = {
 }
 
 export type GetReturnsHistoryResult =
-  | { status: "ok"; from: string; to: string; count: number; mayBeTruncated: boolean; returns: ReturnSummary[] }
+  | {
+      status: "ok"
+      from: string
+      to: string
+      count: number
+      mayBeTruncated: boolean
+      returns: ReturnSummary[]
+    }
   | { status: "empty"; from: string; to: string; message: string }
   | { status: "error"; message: string }
 
@@ -114,7 +134,12 @@ export const getReturnsHistory = tool({
     try {
       const { data, meta } = await getBackOfficeReturns(input)
       if (data.length === 0) {
-        return { status: "empty", from: formatDate(meta.from), to: formatDate(meta.to), message: "No returns match these filters in this date range." }
+        return {
+          status: "empty",
+          from: formatDate(meta.from),
+          to: formatDate(meta.to),
+          message: "No returns match these filters in this date range.",
+        }
       }
       return {
         status: "ok",
@@ -137,6 +162,149 @@ export const getReturnsHistory = tool({
       }
     } catch (error) {
       return toolError(error, "loading returns")
+    }
+  },
+})
+
+type StockRow = {
+  productId: string
+  name: string
+  category: string
+  stock: number
+  inStock: boolean
+  lowStock: boolean
+  updatedAt: string
+}
+
+export type GetInventoryStockResult =
+  | {
+      status: "ok"
+      page: number
+      totalPages: number
+      total: number
+      hasNextPage: boolean
+      items: StockRow[]
+    }
+  | { status: "empty"; message: string }
+  | { status: "error"; message: string }
+
+export const getInventoryStock = tool({
+  description:
+    "Get current inventory levels from the back office, optionally for specific product ids, only low-stock (1-5 units) items, or only in-stock / out-of-stock items. Results are paginated: when hasNextPage is true the list is incomplete, so request the next page before claiming to have all items. Read-only. Resolve product names to ids with searchProducts first.",
+  inputSchema: z.object({
+    productIds: z.array(productIdSchema).max(50).optional().describe("Restrict to these product ids."),
+    lowStock: z.boolean().optional().describe("true: only low-stock items. false: exclude them."),
+    inStock: z.boolean().optional().describe("true: only items with stock. false: only sold-out items."),
+    page: z.number().int().min(1).max(1000).default(1).describe("Page number, starting at 1."),
+    limit: z.number().int().min(1).max(200).default(50).describe("Items per page (1-200)."),
+  }),
+  execute: async (input): Promise<GetInventoryStockResult> => {
+    "use step"
+    try {
+      const { data, meta } = await getBackOfficeStock(input)
+      if (data.length === 0) {
+        return {
+          status: "empty",
+          message: "No inventory items match these filters.",
+        }
+      }
+      const { page, totalPages, total, hasNextPage } = meta.pagination
+      return {
+        status: "ok",
+        page,
+        totalPages,
+        total,
+        hasNextPage,
+        items: data.map((e) => ({
+          productId: e.productId,
+          name: e.product.name,
+          category: e.product.category,
+          stock: e.stock,
+          inStock: e.inStock,
+          lowStock: e.lowStock,
+          updatedAt: formatDate(e.updatedAt),
+        })),
+      }
+    } catch (error) {
+      return toolError(error, "loading inventory")
+    }
+  },
+})
+
+type SalesRow = {
+  productId: string
+  name: string
+  category: string
+  unitsSold: number
+  orders: number
+  revenue: string
+}
+
+export type GetSalesAnalyticsResult =
+  | {
+      status: "ok"
+      from: string
+      to: string
+      days: number
+      totals: { unitsSold: number; orders: number; revenue: string }
+      productsWithSales: number
+      // Rows are sorted by revenue; when truncated, only the top ones are listed.
+      truncated: boolean
+      products: SalesRow[]
+    }
+  | { status: "empty"; from: string; to: string; message: string }
+  | { status: "not_found"; message: string }
+  | { status: "error"; message: string }
+
+export const getSalesAnalytics = tool({
+  description:
+    "Get sales and revenue per product for a date range from the back office, optionally for one product. Returns overall totals for the whole range plus the top products by revenue (see truncated). Read-only. Resolve a product name to its id with searchProducts first.",
+  inputSchema: z.object({
+    ...dateRange,
+    productId: productIdSchema.optional().describe("Restrict to one product id."),
+    limit: z.number().int().min(1).max(50).default(10).describe("How many top products by revenue to list (1-50)."),
+  }),
+  execute: async ({ from, to, productId, limit }): Promise<GetSalesAnalyticsResult> => {
+    "use step"
+    try {
+      const { data, meta } = await getBackOfficeSales({ from, to, productId })
+      const range = { from: formatDate(meta.from), to: formatDate(meta.to) }
+      if (data.length === 0) {
+        return {
+          status: "empty",
+          ...range,
+          message: "No sales in this date range.",
+        }
+      }
+      const top = [...data].sort((a, b) => b.revenue - a.revenue).slice(0, limit)
+      return {
+        status: "ok",
+        ...range,
+        days: meta.days,
+        totals: {
+          unitsSold: meta.totals.unitsSold,
+          orders: meta.totals.ordersCount,
+          revenue: formatPrice(meta.totals.revenue, meta.currency),
+        },
+        productsWithSales: data.length,
+        truncated: data.length > top.length,
+        products: top.map((r) => ({
+          productId: r.productId,
+          name: r.product.name,
+          category: r.product.category,
+          unitsSold: r.unitsSold,
+          orders: r.ordersCount,
+          revenue: formatPrice(r.revenue, r.currency),
+        })),
+      }
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 404) {
+        return {
+          status: "not_found",
+          message: "No product with that id exists. Use searchProducts to find the right id.",
+        }
+      }
+      return toolError(error, "loading sales")
     }
   },
 })

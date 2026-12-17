@@ -8,6 +8,10 @@ const GENERIC_FAILURE = "Something went wrong. Please try again."
 const RUNNING_LABELS = {
   "tool-getSupportTickets": "Loading support tickets…",
   "tool-getReturnsHistory": "Loading returns…",
+  "tool-getInventoryStock": "Checking inventory…",
+  "tool-getSalesAnalytics": "Loading sales…",
+  "tool-searchProducts": "Searching products…",
+  "tool-getAllCategories": "Loading categories…",
 } as const
 
 // The model summarizes the data in text, so only progress and failures need UI.

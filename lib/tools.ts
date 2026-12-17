@@ -7,6 +7,13 @@ import { toolError } from "@/lib/tool-error"
 import { returnFlow } from "@/lib/workflows/return-flow"
 import { type OrderStatus, RETURNABLE_STATUSES } from "@/lib/types"
 
+export const productIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[A-Za-z0-9_-]+$/)
+
 export type ProductSummary = {
   id: string
   name: string
@@ -107,13 +114,7 @@ export const getProductDetails = tool({
   description:
     "Get the full details of one product: description, price, images, tags and stock availability. Use it when the shopper asks about a specific product. Pass the id returned by searchProducts.",
   inputSchema: z.object({
-    productId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^[A-Za-z0-9_-]+$/)
-      .describe("Product id or slug exactly as returned by searchProducts."),
+    productId: productIdSchema.describe("Product id or slug exactly as returned by searchProducts."),
   }),
   execute: async ({ productId }): Promise<GetProductDetailsResult> => {
     "use step"
