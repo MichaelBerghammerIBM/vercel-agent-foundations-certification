@@ -511,10 +511,10 @@ export const exportToSandbox = tool({
           message: "No rows to export for these filters.",
         }
       }
-      const path = `data/${dataset}.json`
+      const path = `${SANDBOX_HOME}/data/${dataset}.json`
       const sandbox = await getAdminSandbox()
       // Overwrites any previous export; the file always holds the latest fetch.
-      await sandbox.writeFiles([{ path: `${SANDBOX_HOME}/${path}`, content: Buffer.from(JSON.stringify(result.rows)) }])
+      await sandbox.writeFiles([{ path, content: Buffer.from(JSON.stringify(result.rows)) }])
       return {
         status: "ok",
         dataset,
