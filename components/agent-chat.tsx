@@ -2,6 +2,9 @@
 
 import { useChat } from "@ai-sdk/react"
 import { useState } from "react"
+import { ProductDetailCard } from "@/components/chat/product-detail-card"
+import { ProductResults } from "@/components/chat/product-results"
+import type { ShoppingAgentUIMessage } from "@/lib/agent"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
 import {
@@ -17,7 +20,7 @@ import {
 export function AgentChat() {
   const [input, setInput] = useState("")
 
-  const { messages, sendMessage, status, stop, error } = useChat()
+  const { messages, sendMessage, status, stop, error } = useChat<ShoppingAgentUIMessage>()
 
   const isBusy = status === "submitted" || status === "streaming"
 
@@ -36,7 +39,36 @@ export function AgentChat() {
               from={message.role}
               key={message.id}
             >
-              <MessageContent>{message.parts.map((part, i) => (part.type === "text" ? <MessageResponse key={i}>{part.text}</MessageResponse> : null))}</MessageContent>
+              <MessageContent>
+                {message.parts.map((part, i) => {
+                  switch (part.type) {
+                    case "text":
+                      return <MessageResponse key={i}>{part.text}</MessageResponse>
+                    case "tool-searchProducts":
+                      if (part.state === "output-available" && part.output.status === "ok") {
+                        return (
+                          <ProductResults
+                            key={i}
+                            products={part.output.products}
+                          />
+                        )
+                      }
+                      return null
+                    case "tool-getProductDetails":
+                      if (part.state === "output-available" && part.output.status === "ok") {
+                        return (
+                          <ProductDetailCard
+                            key={i}
+                            product={part.output.product}
+                          />
+                        )
+                      }
+                      return null
+                    default:
+                      return null
+                  }
+                })}
+              </MessageContent>
             </Message>
           ))}
           {error && (

@@ -1,4 +1,4 @@
-import { isStepCount, ToolLoopAgent } from "ai"
+import { type InferAgentUIMessage, isStepCount, ToolLoopAgent } from "ai"
 import {
   getAllCategories,
   getProductDetails,
@@ -18,6 +18,10 @@ Returns
 - Before calling returnOrder, restate the order id and reason and ask the shopper to confirm. Only call it after they confirm.
 - Never say a return was filed unless returnOrder returned status "ok". For not_found, not_eligible or error, explain briefly and offer a next step.
 
+Search results
+- Search results are shown to the shopper as product cards with image, name, price and link. Summarize briefly instead of repeating every product name and price in text.
+- Product details are shown as a card with image, price and stock. Add useful context or a next step instead of repeating them.
+
 Facts come from tools
 - Never state prices, stock levels, product details or order details unless they come from a tool result in this conversation.
 - If a lookup returns nothing or fails, say so plainly and offer a next step. Never guess or invent products, prices, stock or orders.
@@ -36,3 +40,5 @@ export const shoppingAgent = new ToolLoopAgent({
   tools: { searchProducts, getAllCategories, getProductDetails, returnOrder },
   stopWhen: isStepCount(6),
 })
+
+export type ShoppingAgentUIMessage = InferAgentUIMessage<typeof shoppingAgent>
