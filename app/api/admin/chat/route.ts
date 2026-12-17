@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (parsed.response) return parsed.response
 
   try {
-    const run = await start(adminChatFlow, [parsed.messages])
+    const run = await start(adminChatFlow, [parsed.messages, new Date().toISOString().slice(0, 10)])
     return createUIMessageStreamResponse({
       stream: run.readable.pipeThrough(createModelCallToUIChunkTransform()),
       headers: { "x-workflow-run-id": run.runId },

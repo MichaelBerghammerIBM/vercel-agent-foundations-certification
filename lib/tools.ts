@@ -3,16 +3,9 @@ import { start } from "workflow/api"
 import { z } from "zod"
 import { ApiRequestError, getCategories, getOrder, getProductById, getProducts, getProductStock } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
+import { toolError } from "@/lib/tool-error"
 import { returnFlow } from "@/lib/workflows/return-flow"
 import { type OrderStatus, RETURNABLE_STATUSES } from "@/lib/types"
-
-function toolError(error: unknown, action: string) {
-  console.error(`Tool failed while ${action}:`, error instanceof ApiRequestError ? `${error.status} ${error.code}` : error)
-  return {
-    status: "error" as const,
-    message: `Something went wrong while ${action}. Please try again later.`,
-  }
-}
 
 export type ProductSummary = {
   id: string

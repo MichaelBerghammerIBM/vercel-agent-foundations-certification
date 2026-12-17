@@ -4,3 +4,12 @@ export function formatPrice(cents: number, currency: string = "USD"): string {
     currency,
   }).format(cents / 100)
 }
+
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(iso))
+}

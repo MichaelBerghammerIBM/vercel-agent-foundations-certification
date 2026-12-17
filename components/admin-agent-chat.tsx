@@ -1,8 +1,9 @@
 "use client"
 
 import { useChat } from "@ai-sdk/react"
-import { DefaultChatTransport } from "ai"
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client"
 import { useState } from "react"
+import { AdminToolPart } from "@/components/chat/admin-tool-part"
 import type { AdminAgentUIMessage } from "@/lib/admin-agent"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
@@ -19,7 +20,9 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion"
 
 const SUGGESTIONS = ["Show me low-stock items", "What were yesterday's top sellers?", "Summarize this week's revenue"]
 
-const transport = new DefaultChatTransport({ api: "/api/admin/chat" })
+const transport = new WorkflowChatTransport<AdminAgentUIMessage>({
+  api: "/api/admin/chat",
+})
 
 export function AdminAgentChat() {
   const [input, setInput] = useState("")
@@ -46,7 +49,18 @@ export function AdminAgentChat() {
               from={message.role}
               key={message.id}
             >
-              <MessageContent>{message.parts.map((part, i) => (part.type === "text" ? <MessageResponse key={i}>{part.text}</MessageResponse> : null))}</MessageContent>
+              <MessageContent>
+                {message.parts.map((part, i) =>
+                  part.type === "text" ? (
+                    <MessageResponse key={i}>{part.text}</MessageResponse>
+                  ) : (
+                    <AdminToolPart
+                      key={i}
+                      part={part}
+                    />
+                  ),
+                )}
+              </MessageContent>
             </Message>
           ))}
           {error && (

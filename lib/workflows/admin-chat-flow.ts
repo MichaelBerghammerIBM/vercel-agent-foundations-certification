@@ -1,14 +1,14 @@
 import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow"
 import { convertToModelMessages, isStepCount, type UIMessage } from "ai"
 import { getWritable } from "workflow"
-import { ADMIN_INSTRUCTIONS, ADMIN_MODEL, adminTools } from "@/lib/admin-agent"
+import { ADMIN_MODEL, adminInstructions, adminTools } from "@/lib/admin-agent"
 
-export async function adminChatFlow(messages: UIMessage[]) {
+export async function adminChatFlow(messages: UIMessage[], today: string) {
   "use workflow"
 
   const agent = new WorkflowAgent({
     model: ADMIN_MODEL,
-    instructions: ADMIN_INSTRUCTIONS,
+    instructions: adminInstructions(today),
     tools: adminTools,
     stopWhen: isStepCount(8),
   })
