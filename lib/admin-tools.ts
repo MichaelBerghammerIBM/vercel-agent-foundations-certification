@@ -373,11 +373,14 @@ const DATASET_FIELDS: Record<Dataset, string> = {
 const STOCK_PAGE_SIZE = 200
 const MAX_STOCK_PAGES = 25
 
-async function fetchDataset(dataset: Dataset, range: { from?: string; to?: string }) {
-  const empty = {
-    from: undefined as string | undefined,
-    to: undefined as string | undefined,
-  }
+type DatasetExport = {
+  rows: object[]
+  from?: string
+  to?: string
+  capped: boolean
+}
+
+async function fetchDataset(dataset: Dataset, range: { from?: string; to?: string }): Promise<DatasetExport> {
   switch (dataset) {
     case "returns": {
       const { data, meta } = await getBackOfficeReturns({
@@ -385,7 +388,6 @@ async function fetchDataset(dataset: Dataset, range: { from?: string; to?: strin
         limit: 500,
       })
       return {
-        ...empty,
         from: meta.from,
         to: meta.to,
         capped: data.length === 500,
@@ -409,7 +411,6 @@ async function fetchDataset(dataset: Dataset, range: { from?: string; to?: strin
         limit: 500,
       })
       return {
-        ...empty,
         from: meta.from,
         to: meta.to,
         capped: data.length === 500,
@@ -430,7 +431,6 @@ async function fetchDataset(dataset: Dataset, range: { from?: string; to?: strin
     case "sales": {
       const { data, meta } = await getBackOfficeSales(range)
       return {
-        ...empty,
         from: meta.from,
         to: meta.to,
         capped: false,
@@ -471,7 +471,7 @@ async function fetchDataset(dataset: Dataset, range: { from?: string; to?: strin
           break
         }
       }
-      return { ...empty, capped, rows }
+      return { capped, rows }
     }
   }
 }
