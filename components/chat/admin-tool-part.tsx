@@ -14,6 +14,7 @@ const RUNNING_LABELS = {
   "tool-searchProducts": "Searching products…",
   "tool-getAllCategories": "Loading categories…",
   "tool-exportToSandbox": "Exporting data to the sandbox…",
+  "tool-saveMemory": "Saving to memory…",
 } as const
 
 // The model summarizes data results in text, so only progress and failures need UI; bash shows a terminal.
@@ -76,6 +77,31 @@ export function AdminToolPart({ part }: { part: Part }) {
         />
       )
     case "output-available":
+      if (toolPart.type === "tool-saveMemory") {
+        const out = toolPart.output
+        if (out.status === "ok")
+          return (
+            <ToolStatus
+              state="success"
+              label={`Saved to memory: ${out.saved}`}
+            />
+          )
+        if (out.status === "rejected")
+          return (
+            <ToolStatus
+              state="info"
+              label={`Not saved: ${out.reason}`}
+            />
+          )
+      }
+      if (toolPart.type === "tool-exportToSandbox" && toolPart.output.status === "ok") {
+        return (
+          <ToolStatus
+            state="success"
+            label={`Exported ${toolPart.output.rowCount} ${toolPart.output.dataset} rows to the sandbox.`}
+          />
+        )
+      }
       return toolPart.output.status === "error" ? (
         <ToolStatus
           state="error"

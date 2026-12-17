@@ -1,8 +1,9 @@
 import { tool } from "ai"
 import { z } from "zod"
+import { ADMIN_PASSWORD } from "@/lib/admin-auth"
 import { ApiRequestError, getBackOfficeReturns, getBackOfficeSales, getBackOfficeStock, getBackOfficeSupportTickets } from "@/lib/api"
 import { formatDate, formatPrice } from "@/lib/format"
-import { getAdminSandbox, SANDBOX_HOME } from "@/lib/sandbox"
+import { getAdminSandbox, MEMORY_PATH, SANDBOX_HOME } from "@/lib/sandbox"
 import { toolError } from "@/lib/tool-error"
 import { productIdSchema } from "@/lib/tools"
 
@@ -527,6 +528,53 @@ export const exportToSandbox = tool({
       }
     } catch (error) {
       return toolError(error, "exporting data to the sandbox")
+    }
+  },
+})
+
+const MAX_MEMORY_FILE_LENGTH = 8000
+const EMAIL_PATTERN = /[^\s@]+@[^\s@]+\.[^\s@]+/
+
+// Memory ends up in the prompt, so secrets and personal data are refused in code, not only by the model.
+function rejectionReason(note: string): string | null {
+  const lower = note.toLowerCase()
+  if (lower.includes(ADMIN_PASSWORD.toLowerCase())) return "Notes must not contain passwords or secrets."
+  const bypass = process.env.BYPASS_SECRET
+  if (bypass && lower.includes(bypass.toLowerCase())) return "Notes must not contain passwords or secrets."
+  if (EMAIL_PATTERN.test(note)) return "Notes must not contain email addresses or other personal data."
+  return null
+}
+
+export type SaveMemoryResult = { status: "ok"; saved: string } | { status: "rejected"; reason: string } | { status: "error"; message: string }
+
+export const saveMemory = tool({
+  description:
+    "Save one short note to long-term memory so it is available in future conversations. Use it when the employee states a preference, corrects you, gives lasting business context (for example 'our fiscal week starts on Monday') or asks you to remember something. Never save store figures (stock, revenue, counts, prices): they go stale and must always be fetched fresh. Never save passwords, secrets or personal data.",
+  inputSchema: z.object({
+    kind: z.enum(["preference", "correction", "context"]),
+    note: z.string().trim().min(3).max(300).describe("One self-contained sentence."),
+  }),
+  execute: async ({ kind, note }): Promise<SaveMemoryResult> => {
+    "use step"
+    // A note is always exactly one line.
+    const oneLine = note.replace(/\s+/g, " ").trim()
+    const reason = rejectionReason(oneLine)
+    if (reason) return { status: "rejected", reason }
+
+    try {
+      const sandbox = await getAdminSandbox()
+      const existing = (await sandbox.readFileToBuffer({ path: MEMORY_PATH }))?.toString("utf8") ?? ""
+      const line = `- ${new Date().toISOString().slice(0, 10)} [${kind}] ${oneLine}`
+
+      // Drop the oldest lines first so the file cannot grow forever.
+      const lines = [...existing.split("\n").filter((l) => l.trim()), line]
+      while (lines.length > 1 && lines.join("\n").length + 1 > MAX_MEMORY_FILE_LENGTH) lines.shift()
+
+      // Last write wins if two admins save at the same moment (acceptable for this demo).
+      await sandbox.writeFiles([{ path: MEMORY_PATH, content: Buffer.from(lines.join("\n") + "\n") }])
+      return { status: "ok", saved: oneLine }
+    } catch (error) {
+      return toolError(error, "saving to memory")
     }
   },
 })
