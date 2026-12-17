@@ -2,7 +2,7 @@ import { tool } from "ai"
 import { z } from "zod"
 import { ApiRequestError, getBackOfficeReturns, getBackOfficeSales, getBackOfficeStock, getBackOfficeSupportTickets } from "@/lib/api"
 import { formatDate, formatPrice } from "@/lib/format"
-import { getAdminSandbox } from "@/lib/sandbox"
+import { getAdminSandbox, SANDBOX_HOME } from "@/lib/sandbox"
 import { toolError } from "@/lib/tool-error"
 import { productIdSchema } from "@/lib/tools"
 
@@ -513,7 +513,7 @@ export const exportToSandbox = tool({
       const path = `data/${dataset}.json`
       const sandbox = await getAdminSandbox()
       // Overwrites any previous export; the file always holds the latest fetch.
-      await sandbox.writeFiles([{ path, content: Buffer.from(JSON.stringify(result.rows)) }])
+      await sandbox.writeFiles([{ path: `${SANDBOX_HOME}/${path}`, content: Buffer.from(JSON.stringify(result.rows)) }])
       return {
         status: "ok",
         dataset,
