@@ -332,7 +332,7 @@ export type BashResult =
 
 export const bash = tool({
   description:
-    "Run a bash command in an isolated, persistent Linux sandbox. Use it for any calculation (totals, rates, joins, rankings) and for reading or writing files; never do arithmetic yourself. Available: bash, python3 with the standard library, and a writable /tmp. Files persist between calls. The sandbox has no store credentials and cannot reach store data, so data must be written into it first. A non-zero exitCode is a failed command: read stderr, fix it and retry. Output is cut to the last 8000 characters (truncated: true).",
+    "Run a bash command in an isolated, persistent Linux sandbox. Use it for any calculation (totals, rates, joins, rankings) and for reading or writing files; never do arithmetic yourself. Available: bash, python3 with the standard library, and a writable /tmp. Files persist between calls. The sandbox has no store credentials and cannot reach store data, so data must be written into it first. For Python scripts use a quoted heredoc (python3 - <<'PY' ... PY), never python3 -c with quotes, which breaks on nested quotes. A non-zero exitCode is a failed command: read stderr, fix it and retry. Output is cut to the last 8000 characters (truncated: true).",
   inputSchema: z.object({
     command: z.string().trim().min(1).max(MAX_COMMAND_LENGTH).describe("The bash command to run."),
   }),
@@ -355,6 +355,178 @@ export const bash = tool({
       }
     } catch (error) {
       return toolError(error, "running the command")
+    }
+  },
+})
+
+const DATASETS = ["returns", "sales", "stock", "tickets"] as const
+type Dataset = (typeof DATASETS)[number]
+
+const DATASET_FIELDS: Record<Dataset, string> = {
+  returns:
+    "JSON array of {id, orderId, status, decision, reason, items:[{productId, quantity}], refundAmount (cents or null), orderTotal (cents or null), createdAt, processedAt (ISO)}",
+  sales: "JSON array of {productId, name, category, unitPrice (cents), unitsSold, orders, revenue (cents), currency}",
+  stock: "JSON array of {productId, name, category, stock (units), inStock, lowStock (1-5 units), updatedAt (ISO)}",
+  tickets: "JSON array of {id, subject, status, priority, category, assignee, relatedOrderId, relatedReturnId, createdAt, lastMessageAt (ISO)}",
+}
+
+const STOCK_PAGE_SIZE = 200
+const MAX_STOCK_PAGES = 25
+
+async function fetchDataset(dataset: Dataset, range: { from?: string; to?: string }) {
+  const empty = {
+    from: undefined as string | undefined,
+    to: undefined as string | undefined,
+  }
+  switch (dataset) {
+    case "returns": {
+      const { data, meta } = await getBackOfficeReturns({
+        ...range,
+        limit: 500,
+      })
+      return {
+        ...empty,
+        from: meta.from,
+        to: meta.to,
+        capped: data.length === 500,
+        rows: data.map((r) => ({
+          id: r.id,
+          orderId: r.orderId,
+          status: r.status,
+          decision: r.decision,
+          reason: r.reason.slice(0, 200),
+          items: r.items,
+          refundAmount: r.refundAmount,
+          orderTotal: r.order?.total ?? null,
+          createdAt: r.createdAt,
+          processedAt: r.processedAt,
+        })),
+      }
+    }
+    case "tickets": {
+      const { data, meta } = await getBackOfficeSupportTickets({
+        ...range,
+        limit: 500,
+      })
+      return {
+        ...empty,
+        from: meta.from,
+        to: meta.to,
+        capped: data.length === 500,
+        rows: data.map((t) => ({
+          id: t.id,
+          subject: t.subject,
+          status: t.status,
+          priority: t.priority,
+          category: t.category,
+          assignee: t.assignee,
+          relatedOrderId: t.relatedOrderId,
+          relatedReturnId: t.relatedReturnId,
+          createdAt: t.createdAt,
+          lastMessageAt: t.lastMessageAt,
+        })),
+      }
+    }
+    case "sales": {
+      const { data, meta } = await getBackOfficeSales(range)
+      return {
+        ...empty,
+        from: meta.from,
+        to: meta.to,
+        capped: false,
+        rows: data.map((r) => ({
+          productId: r.productId,
+          name: r.product.name,
+          category: r.product.category,
+          unitPrice: r.product.price,
+          unitsSold: r.unitsSold,
+          orders: r.ordersCount,
+          revenue: r.revenue,
+          currency: r.currency,
+        })),
+      }
+    }
+    case "stock": {
+      const rows = []
+      let capped = false
+      for (let page = 1; ; page++) {
+        const { data, meta } = await getBackOfficeStock({
+          page,
+          limit: STOCK_PAGE_SIZE,
+        })
+        rows.push(
+          ...data.map((e) => ({
+            productId: e.productId,
+            name: e.product.name,
+            category: e.product.category,
+            stock: e.stock,
+            inStock: e.inStock,
+            lowStock: e.lowStock,
+            updatedAt: e.updatedAt,
+          })),
+        )
+        if (!meta.pagination.hasNextPage) break
+        if (page >= MAX_STOCK_PAGES) {
+          capped = true
+          break
+        }
+      }
+      return { ...empty, capped, rows }
+    }
+  }
+}
+
+export type ExportToSandboxResult =
+  | {
+      status: "ok"
+      dataset: Dataset
+      path: string
+      rowCount: number
+      fields: string
+      // Dates the data covers (not applicable to stock, which is a live snapshot).
+      from: string | null
+      to: string | null
+      exportedAt: string
+      mayBeIncomplete: boolean
+    }
+  | { status: "empty"; dataset: Dataset; message: string }
+  | { status: "error"; message: string }
+
+export const exportToSandbox = tool({
+  description:
+    "Copy a complete, current back-office dataset (returns, sales, stock or tickets) into the sandbox as a JSON file, so it can be analysed with bash/python without you retyping any data. Returns the file path, row count, field names with units and the date range, not the rows. Call it fresh for every analysis; never reuse a file from an earlier conversation. Dates apply to returns, sales and tickets; stock is always a live snapshot.",
+  inputSchema: z.object({
+    dataset: z.enum(DATASETS),
+    ...dateRange,
+  }),
+  execute: async ({ dataset, from, to }): Promise<ExportToSandboxResult> => {
+    "use step"
+    try {
+      const result = await fetchDataset(dataset, { from, to })
+      if (result.rows.length === 0) {
+        return {
+          status: "empty",
+          dataset,
+          message: "No rows to export for these filters.",
+        }
+      }
+      const path = `data/${dataset}.json`
+      const sandbox = await getAdminSandbox()
+      // Overwrites any previous export; the file always holds the latest fetch.
+      await sandbox.writeFiles([{ path, content: Buffer.from(JSON.stringify(result.rows)) }])
+      return {
+        status: "ok",
+        dataset,
+        path,
+        rowCount: result.rows.length,
+        fields: DATASET_FIELDS[dataset],
+        from: result.from ? formatDate(result.from) : null,
+        to: result.to ? formatDate(result.to) : null,
+        exportedAt: new Date().toISOString(),
+        mayBeIncomplete: result.capped,
+      }
+    } catch (error) {
+      return toolError(error, "exporting data to the sandbox")
     }
   },
 })

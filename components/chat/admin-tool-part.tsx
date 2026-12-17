@@ -13,6 +13,7 @@ const RUNNING_LABELS = {
   "tool-getSalesAnalytics": "Loading sales…",
   "tool-searchProducts": "Searching products…",
   "tool-getAllCategories": "Loading categories…",
+  "tool-exportToSandbox": "Exporting data to the sandbox…",
 } as const
 
 // The model summarizes data results in text, so only progress and failures need UI; bash shows a terminal.
