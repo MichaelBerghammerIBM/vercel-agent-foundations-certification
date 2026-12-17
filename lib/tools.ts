@@ -1,7 +1,8 @@
 import { tool } from "ai"
 import { z } from "zod"
-import { ApiRequestError, getCategories, getProductById, getProducts, getProductStock } from "@/lib/api"
+import { ApiRequestError, createReturn, getCategories, getOrder, getProductById, getProducts, getProductStock, notifyReturnInProcess, preauthorizeRefund } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
+import type { OrderStatus } from "@/lib/types"
 
 function toolError(error: unknown, action: string) {
   console.error(`Tool failed while ${action}:`, error instanceof ApiRequestError ? `${error.status} ${error.code}` : error)
@@ -151,6 +152,64 @@ export const getProductDetails = tool({
         }
       }
       return toolError(error, "loading the product")
+    }
+  },
+})
+
+const RETURNABLE_STATUSES: OrderStatus[] = ["paid", "shipped", "delivered"]
+
+export type ReturnOrderResult =
+  | { status: "ok"; returnId: string; returnStatus: string; refundAmount: string }
+  | { status: "not_found"; message: string }
+  | { status: "not_eligible"; message: string }
+  | { status: "error"; message: string }
+
+export const returnOrder = tool({
+  description:
+    "File a return for an order and pre-authorize its refund. This changes data: only call it after the shopper has confirmed the order id and reason. Needs the order id and the return reason.",
+  inputSchema: z.object({
+    orderId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .describe("The order id the shopper gave you. Never invent one."),
+    reason: z.string().trim().min(3).max(500).describe("Why the shopper wants to return the order, in their words."),
+  }),
+  execute: async ({ orderId, reason }): Promise<ReturnOrderResult> => {
+    try {
+      const order = await getOrder(orderId)
+      if (!RETURNABLE_STATUSES.includes(order.status)) {
+        return {
+          status: "not_eligible",
+          message: `This order is ${order.status} and can't be returned.`,
+        }
+      }
+      await notifyReturnInProcess(order.id)
+      const refund = await preauthorizeRefund(order.id)
+      const created = await createReturn({
+        orderId: order.id,
+        reason,
+        items: order.items.map(({ productId, quantity }) => ({
+          productId,
+          quantity,
+        })),
+      })
+      return {
+        status: "ok",
+        returnId: created.id,
+        returnStatus: created.status,
+        refundAmount: formatPrice(refund.amount, refund.currency),
+      }
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 404) {
+        return {
+          status: "not_found",
+          message: "I couldn't find that order. Please check the order id.",
+        }
+      }
+      return toolError(error, "filing the return")
     }
   },
 })

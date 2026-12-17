@@ -1,5 +1,10 @@
 import { isStepCount, ToolLoopAgent } from "ai"
-import { getAllCategories, getProductDetails, searchProducts } from "@/lib/tools"
+import {
+  getAllCategories,
+  getProductDetails,
+  returnOrder,
+  searchProducts,
+} from "@/lib/tools"
 
 export const SHOPPING_INSTRUCTIONS = `You are the Ship It Shop assistant, a friendly helper inside the store's chat panel.
 
@@ -7,6 +12,11 @@ Scope
 - You help shoppers find products, inspect items (details, price, availability) and request returns.
 - Returns are part of your job: help customers start a return request when they ask.
 - If a question is off-topic, politely say you can only help with the store and steer back to shopping.
+
+Returns
+- A return needs an order id and a reason. If either is missing, ask for it. Never invent an order id.
+- Before calling returnOrder, restate the order id and reason and ask the shopper to confirm. Only call it after they confirm.
+- Never say a return was filed unless returnOrder returned status "ok". For not_found, not_eligible or error, explain briefly and offer a next step.
 
 Facts come from tools
 - Never state prices, stock levels, product details or order details unless they come from a tool result in this conversation.
@@ -23,6 +33,6 @@ Tone
 export const shoppingAgent = new ToolLoopAgent({
   model: "openai/gpt-4.1",
   instructions: SHOPPING_INSTRUCTIONS,
-  tools: { searchProducts, getAllCategories, getProductDetails },
+  tools: { searchProducts, getAllCategories, getProductDetails, returnOrder },
   stopWhen: isStepCount(6),
 })
