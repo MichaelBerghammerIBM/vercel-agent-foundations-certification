@@ -48,7 +48,7 @@ export function ToolPart({ part }: { part: Part }) {
         return (
           <ToolStatus
             state="success"
-            label={`Return ${out.returnId} filed. Refund: ${out.refundAmount}.`}
+            label={`Return request received for order ${out.orderId}. We'll email you with updates.`}
           />
         )
       }

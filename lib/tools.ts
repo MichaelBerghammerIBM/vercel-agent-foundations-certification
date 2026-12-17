@@ -1,7 +1,9 @@
 import { tool } from "ai"
+import { start } from "workflow/api"
 import { z } from "zod"
-import { ApiRequestError, createReturn, getCategories, getOrder, getProductById, getProducts, getProductStock, notifyReturnInProcess, preauthorizeRefund } from "@/lib/api"
+import { ApiRequestError, getCategories, getOrder, getProductById, getProducts, getProductStock } from "@/lib/api"
 import { formatPrice } from "@/lib/format"
+import { returnFlow } from "@/lib/workflows/return-flow"
 import { RETURNABLE_STATUSES } from "@/lib/types"
 
 function toolError(error: unknown, action: string) {
@@ -157,14 +159,14 @@ export const getProductDetails = tool({
 })
 
 export type ReturnOrderResult =
-  | { status: "ok"; returnId: string; returnStatus: string; refundAmount: string }
+  | { status: "ok"; orderId: string; runId: string; message: string }
   | { status: "not_found"; message: string }
   | { status: "not_eligible"; message: string }
   | { status: "error"; message: string }
 
 export const returnOrder = tool({
   description:
-    "File a return for an order and pre-authorize its refund. This changes data: only call it after the shopper has confirmed the order id and reason. Needs the order id and the return reason.",
+    "File a return for an order. The return is processed in the background, so the result confirms the request was received, not that the refund is done. This changes data: only call it after the shopper has confirmed the order id and reason. Needs the order id and the return reason.",
   inputSchema: z.object({
     orderId: z
       .string()
@@ -184,21 +186,12 @@ export const returnOrder = tool({
           message: `This order is ${order.status} and can't be returned.`,
         }
       }
-      await notifyReturnInProcess(order.id)
-      const refund = await preauthorizeRefund(order.id)
-      const created = await createReturn({
-        orderId: order.id,
-        reason,
-        items: order.items.map(({ productId, quantity }) => ({
-          productId,
-          quantity,
-        })),
-      })
+      const run = await start(returnFlow, [order.id, reason])
       return {
         status: "ok",
-        returnId: created.id,
-        returnStatus: created.status,
-        refundAmount: formatPrice(refund.amount, refund.currency),
+        orderId: order.id,
+        runId: run.runId,
+        message: "Return request filed. It's being processed and the customer will be notified.",
       }
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) {

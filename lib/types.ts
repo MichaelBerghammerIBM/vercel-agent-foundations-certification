@@ -1,6 +1,6 @@
-export type OrderStatus = "pending" | "paid" | "shipped" | "delivered" | "cancelled"
+export type OrderStatus = "paid" | "fulfilled" | "cancelled"
 
-export const RETURNABLE_STATUSES: readonly OrderStatus[] = ["paid", "shipped", "delivered"]
+export const RETURNABLE_STATUSES: readonly OrderStatus[] = ["fulfilled"]
 
 export type ReturnStatus = "pending" | "approved" | "rejected" | "processed"
 export type ReturnDecision = "approved" | "rejected" | null
