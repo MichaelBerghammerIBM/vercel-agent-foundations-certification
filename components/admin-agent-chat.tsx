@@ -4,6 +4,8 @@ import { useChat } from "@ai-sdk/react"
 import { WorkflowChatTransport } from "@ai-sdk/workflow/client"
 import { useState } from "react"
 import { AdminToolPart } from "@/components/chat/admin-tool-part"
+import { isWaitingForOutput } from "@/components/chat/is-waiting"
+import { ToolStatus } from "@/components/chat/tool-status"
 import type { AdminAgentUIMessage } from "@/lib/admin-agent"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
@@ -31,6 +33,7 @@ export function AdminAgentChat() {
   })
 
   const isBusy = status === "submitted" || status === "streaming"
+  const waiting = isWaitingForOutput(messages, status)
 
   const send = (text: string) => {
     if (isBusy || !text.trim()) return
@@ -63,6 +66,12 @@ export function AdminAgentChat() {
               </MessageContent>
             </Message>
           ))}
+          {waiting && (
+            <ToolStatus
+              state="running"
+              label="Thinking…"
+            />
+          )}
           {error && (
             <p
               role="alert"
