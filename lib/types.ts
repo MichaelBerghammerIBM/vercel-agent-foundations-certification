@@ -1,6 +1,11 @@
 export type OrderStatus = "paid" | "fulfilled" | "cancelled"
 
-export const RETURNABLE_STATUSES: readonly OrderStatus[] = ["fulfilled"]
+export const RETURNABLE_STATUSES = ["fulfilled"] as const satisfies readonly OrderStatus[]
+export type ReturnableStatus = (typeof RETURNABLE_STATUSES)[number]
+
+export function isReturnable(status: OrderStatus): status is ReturnableStatus {
+  return (RETURNABLE_STATUSES as readonly OrderStatus[]).includes(status)
+}
 
 export type ReturnStatus = "pending" | "approved" | "rejected" | "processed"
 export type ReturnDecision = "approved" | "rejected" | null

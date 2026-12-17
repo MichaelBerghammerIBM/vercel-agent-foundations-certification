@@ -5,7 +5,7 @@ import { ApiRequestError, getCategories, getOrder, getProductById, getProducts, 
 import { formatPrice } from "@/lib/format"
 import { toolError } from "@/lib/tool-error"
 import { returnFlow } from "@/lib/workflows/return-flow"
-import { type OrderStatus, RETURNABLE_STATUSES } from "@/lib/types"
+import { isReturnable, type OrderStatus, type ReturnableStatus } from "@/lib/types"
 
 export const productIdSchema = z
   .string()
@@ -156,10 +156,9 @@ export const getProductDetails = tool({
 })
 
 // Shopper-facing wording per order status; the API's status names mean little to shoppers.
-const NOT_RETURNABLE_MESSAGES: Record<OrderStatus, string> = {
+const NOT_RETURNABLE_MESSAGES: Record<Exclude<OrderStatus, ReturnableStatus>, string> = {
   paid: "This order hasn't shipped yet, so it can't be returned. You can contact support to cancel it instead.",
   cancelled: "This order was cancelled, so there's nothing to return.",
-  fulfilled: "This order can be returned.",
 }
 
 export type ReturnOrderResult =
@@ -185,7 +184,7 @@ export const returnOrder = tool({
     "use step"
     try {
       const order = await getOrder(orderId)
-      if (!RETURNABLE_STATUSES.includes(order.status)) {
+      if (!isReturnable(order.status)) {
         return {
           status: "not_eligible",
           message: NOT_RETURNABLE_MESSAGES[order.status],

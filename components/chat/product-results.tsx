@@ -1,6 +1,6 @@
-import Image from "next/image";
-import Link from "next/link";
-import type { ProductSummary } from "@/lib/tools";
+import Image from "next/image"
+import Link from "next/link"
+import type { ProductSummary } from "@/lib/tools"
 
 export function ProductResults({ products }: { products: ProductSummary[] }) {
   return (
@@ -26,16 +26,12 @@ export function ProductResults({ products }: { products: ProductSummary[] }) {
               )}
             </div>
             <div className="p-2">
-              <h3 className="line-clamp-2 text-sm font-medium text-foreground">
-                {product.name}
-              </h3>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {product.price}
-              </p>
+              <p className="line-clamp-2 text-sm font-medium text-foreground">{product.name}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{product.price}</p>
             </div>
           </Link>
         </li>
       ))}
     </ul>
-  );
+  )
 }

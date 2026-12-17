@@ -1,6 +1,6 @@
 import { FatalError } from "workflow"
 import { ApiRequestError, createReturn, getOrder, notifyReturnInProcess, preauthorizeRefund } from "@/lib/api"
-import { type Order, RETURNABLE_STATUSES } from "@/lib/types"
+import { isReturnable, type Order } from "@/lib/types"
 
 async function getOrderStep(orderId: string): Promise<Order> {
   "use step"
@@ -33,7 +33,7 @@ export async function returnFlow(orderId: string, reason: string) {
   "use workflow"
 
   const order = await getOrderStep(orderId)
-  if (!RETURNABLE_STATUSES.includes(order.status)) {
+  if (!isReturnable(order.status)) {
     throw new FatalError(`Order is ${order.status} and can't be returned.`)
   }
 

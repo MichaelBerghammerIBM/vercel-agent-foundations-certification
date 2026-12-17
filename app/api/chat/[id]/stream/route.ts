@@ -1,7 +1,9 @@
 import { createModelCallToUIChunkTransform, type ModelCallStreamPart } from "@ai-sdk/workflow"
 import { createUIMessageStreamResponse } from "ai"
 import { getRun } from "workflow/api"
+import { chatFlow } from "@/lib/workflows/chat-flow"
 
+const SHOPPING_WORKFLOW_ID = (chatFlow as unknown as { workflowId?: string }).workflowId
 const RUN_ID_PATTERN = /^wrun_[A-Za-z0-9]+$/
 
 const notFound = () => Response.json({ error: "Run not found." }, { status: 404 })
@@ -16,6 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const run = getRun(id)
     if (!(await run.exists)) return notFound()
+    if ((await run.workflowName) !== SHOPPING_WORKFLOW_ID) return notFound()
 
     // Replays what the workflow already wrote; no model call happens here.
     // The transform drops the first `uiStartIndex` UI chunks the client already has.

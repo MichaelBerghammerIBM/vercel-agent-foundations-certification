@@ -91,7 +91,7 @@ export function ProductDetailCard({ product }: { product: ProductDetails }) {
 
       <div className="space-y-2 p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-base font-medium text-foreground">{product.name}</h3>
+          <p className="text-base font-medium text-foreground">{product.name}</p>
           <p className="shrink-0 text-base font-medium">{product.price}</p>
         </div>
 
