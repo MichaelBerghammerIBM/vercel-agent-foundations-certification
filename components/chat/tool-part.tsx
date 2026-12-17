@@ -19,10 +19,20 @@ export function ToolPart({ part }: { part: Part }) {
   const toolPart = part as Extract<Part, { type: keyof typeof RUNNING_LABELS }>
 
   if (toolPart.state === "input-streaming" || toolPart.state === "input-available") {
-    return <ToolStatus state="running" label={RUNNING_LABELS[toolPart.type]} />
+    return (
+      <ToolStatus
+        state="running"
+        label={RUNNING_LABELS[toolPart.type]}
+      />
+    )
   }
   if (toolPart.state === "output-error") {
-    return <ToolStatus state="error" label={GENERIC_FAILURE} />
+    return (
+      <ToolStatus
+        state="error"
+        label={GENERIC_FAILURE}
+      />
+    )
   }
   if (toolPart.state !== "output-available") return null
 
@@ -30,17 +40,30 @@ export function ToolPart({ part }: { part: Part }) {
     case "tool-searchProducts": {
       const out = toolPart.output
       if (out.status === "ok") return <ProductResults products={out.products} />
-      return <ToolStatus state={out.status === "error" ? "error" : "info"} label={out.message} />
+      return (
+        <ToolStatus
+          state={out.status === "error" ? "error" : "info"}
+          label={out.message}
+        />
+      )
     }
     case "tool-getProductDetails": {
       const out = toolPart.output
       if (out.status === "ok") return <ProductDetailCard product={out.product} />
-      return <ToolStatus state={out.status === "error" ? "error" : "info"} label={out.message} />
+      return (
+        <ToolStatus
+          state={out.status === "error" ? "error" : "info"}
+          label={out.message}
+        />
+      )
     }
     case "tool-getAllCategories":
       // The model lists categories in text, so only failures need UI.
       return toolPart.output.status === "error" ? (
-        <ToolStatus state="error" label={toolPart.output.message} />
+        <ToolStatus
+          state="error"
+          label={toolPart.output.message}
+        />
       ) : null
     case "tool-returnOrder": {
       const out = toolPart.output
@@ -52,7 +75,12 @@ export function ToolPart({ part }: { part: Part }) {
           />
         )
       }
-      return <ToolStatus state={out.status === "error" ? "error" : "info"} label={out.message} />
+      return (
+        <ToolStatus
+          state={out.status === "error" ? "error" : "info"}
+          label={out.message}
+        />
+      )
     }
   }
 }

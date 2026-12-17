@@ -1,3 +1,4 @@
+import { TerminalBlock } from "@/components/chat/terminal-block"
 import { ToolStatus } from "@/components/chat/tool-status"
 import type { AdminAgentUIMessage } from "@/lib/admin-agent"
 
@@ -14,19 +15,72 @@ const RUNNING_LABELS = {
   "tool-getAllCategories": "Loading categories…",
 } as const
 
-// The model summarizes the data in text, so only progress and failures need UI.
+// The model summarizes data results in text, so only progress and failures need UI; bash shows a terminal.
 export function AdminToolPart({ part }: { part: Part }) {
+  if (part.type === "tool-bash") {
+    const command = part.input?.command
+    switch (part.state) {
+      case "input-streaming":
+      case "input-available":
+        return (
+          <TerminalBlock
+            command={command}
+            running
+          />
+        )
+      case "output-error":
+        return (
+          <TerminalBlock
+            command={command}
+            failure={GENERIC_FAILURE}
+          />
+        )
+      case "output-available":
+        return part.output.status === "ok" ? (
+          <TerminalBlock
+            command={part.output.command}
+            stdout={part.output.stdout}
+            stderr={part.output.stderr}
+            exitCode={part.output.exitCode}
+            truncated={part.output.truncated}
+          />
+        ) : (
+          <TerminalBlock
+            command={command}
+            failure={part.output.message}
+          />
+        )
+      default:
+        return null
+    }
+  }
+
   if (!(part.type in RUNNING_LABELS)) return null
   const toolPart = part as Extract<Part, { type: keyof typeof RUNNING_LABELS }>
 
   switch (toolPart.state) {
     case "input-streaming":
     case "input-available":
-      return <ToolStatus state="running" label={RUNNING_LABELS[toolPart.type]} />
+      return (
+        <ToolStatus
+          state="running"
+          label={RUNNING_LABELS[toolPart.type]}
+        />
+      )
     case "output-error":
-      return <ToolStatus state="error" label={GENERIC_FAILURE} />
+      return (
+        <ToolStatus
+          state="error"
+          label={GENERIC_FAILURE}
+        />
+      )
     case "output-available":
-      return toolPart.output.status === "error" ? <ToolStatus state="error" label={toolPart.output.message} /> : null
+      return toolPart.output.status === "error" ? (
+        <ToolStatus
+          state="error"
+          label={toolPart.output.message}
+        />
+      ) : null
     default:
       return null
   }

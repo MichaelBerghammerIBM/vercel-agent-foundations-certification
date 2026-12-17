@@ -2,6 +2,7 @@ import { tool } from "ai"
 import { z } from "zod"
 import { ApiRequestError, getBackOfficeReturns, getBackOfficeSales, getBackOfficeStock, getBackOfficeSupportTickets } from "@/lib/api"
 import { formatDate, formatPrice } from "@/lib/format"
+import { getAdminSandbox } from "@/lib/sandbox"
 import { toolError } from "@/lib/tool-error"
 import { productIdSchema } from "@/lib/tools"
 
@@ -305,6 +306,55 @@ export const getSalesAnalytics = tool({
         }
       }
       return toolError(error, "loading sales")
+    }
+  },
+})
+
+const MAX_COMMAND_LENGTH = 4000
+const MAX_OUTPUT_LENGTH = 8000
+const COMMAND_TIMEOUT_MS = 60_000
+
+// Keeps the end of the output, where errors and final results usually are.
+function tail(text: string) {
+  return text.length > MAX_OUTPUT_LENGTH ? { text: text.slice(-MAX_OUTPUT_LENGTH), truncated: true } : { text, truncated: false }
+}
+
+export type BashResult =
+  | {
+      status: "ok"
+      command: string
+      exitCode: number
+      stdout: string
+      stderr: string
+      truncated: boolean
+    }
+  | { status: "error"; message: string }
+
+export const bash = tool({
+  description:
+    "Run a bash command in an isolated, persistent Linux sandbox. Use it for any calculation (totals, rates, joins, rankings) and for reading or writing files; never do arithmetic yourself. Available: bash, python3 with the standard library, and a writable /tmp. Files persist between calls. The sandbox has no store credentials and cannot reach store data, so data must be written into it first. A non-zero exitCode is a failed command: read stderr, fix it and retry. Output is cut to the last 8000 characters (truncated: true).",
+  inputSchema: z.object({
+    command: z.string().trim().min(1).max(MAX_COMMAND_LENGTH).describe("The bash command to run."),
+  }),
+  execute: async ({ command }): Promise<BashResult> => {
+    "use step"
+    try {
+      const sandbox = await getAdminSandbox()
+      // No env passed on purpose: the sandbox must never see app secrets.
+      const result = await sandbox.runCommand("bash", ["-lc", command], {
+        timeoutMs: COMMAND_TIMEOUT_MS,
+      })
+      const [out, err] = [tail(await result.stdout()), tail(await result.stderr())]
+      return {
+        status: "ok",
+        command,
+        exitCode: result.exitCode,
+        stdout: out.text,
+        stderr: err.text,
+        truncated: out.truncated || err.truncated,
+      }
+    } catch (error) {
+      return toolError(error, "running the command")
     }
   },
 })

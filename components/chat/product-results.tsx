@@ -1,6 +1,6 @@
-import Image from "next/image"
-import Link from "next/link"
-import type { ProductSummary } from "@/lib/tools"
+import Image from "next/image";
+import Link from "next/link";
+import type { ProductSummary } from "@/lib/tools";
 
 export function ProductResults({ products }: { products: ProductSummary[] }) {
   return (
@@ -37,5 +37,5 @@ export function ProductResults({ products }: { products: ProductSummary[] }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }
