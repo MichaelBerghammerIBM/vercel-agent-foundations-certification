@@ -1,16 +1,31 @@
-/**
- * This is where the admin chat API route will live.
- *
- * During the workshop you'll wire this up to the workflow in
- * `lib/workflows/admin-chat-flow.ts` using `start()` from `workflow/api` and
- * `createUIMessageStreamResponse` from `ai`. The chat panel in
- * `components/admin-agent-chat.tsx` posts here once you wire it up with `useChat`.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/admin-setup
- */
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow"
+import { createUIMessageStreamResponse } from "ai"
+import { cookies } from "next/headers"
+import { start } from "workflow/api"
+import { adminTools } from "@/lib/admin-agent"
+import { ADMIN_COOKIE_NAME, ADMIN_PASSWORD } from "@/lib/admin-auth"
+import { parseChatRequest } from "@/lib/chat-request"
+import { adminChatFlow } from "@/lib/workflows/admin-chat-flow"
 
-export const POST = async () =>
-  new Response(
-    "Not implemented yet — finish the Admin Agent Setup workshop step to enable this route.",
-    { status: 501 },
-  );
+export const maxDuration = 60
+
+export async function POST(req: Request) {
+  const cookie = (await cookies()).get(ADMIN_COOKIE_NAME)?.value
+  if (cookie !== ADMIN_PASSWORD) {
+    return Response.json({ error: "Unauthorized." }, { status: 401 })
+  }
+
+  const parsed = await parseChatRequest(req, adminTools)
+  if (parsed.response) return parsed.response
+
+  try {
+    const run = await start(adminChatFlow, [parsed.messages])
+    return createUIMessageStreamResponse({
+      stream: run.readable.pipeThrough(createModelCallToUIChunkTransform()),
+      headers: { "x-workflow-run-id": run.runId },
+    })
+  } catch (error) {
+    console.error("Admin chat request error:", error)
+    return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 })
+  }
+}

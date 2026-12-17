@@ -17,7 +17,8 @@ export async function loginAction(formData: FormData): Promise<void> {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     maxAge: COOKIE_MAX_AGE,
-    path: "/admin",
+    // "/" so the cookie is also sent to /api/admin/*, which checks it itself.
+    path: "/",
   });
   redirect("/admin");
 }
@@ -25,5 +26,7 @@ export async function loginAction(formData: FormData): Promise<void> {
 export async function logoutAction(): Promise<void> {
   const store = await cookies();
   store.delete(ADMIN_COOKIE_NAME);
+  // Also clear cookies issued before the path changed to "/".
+  store.delete({ name: ADMIN_COOKIE_NAME, path: "/admin" });
   redirect("/admin/login");
 }

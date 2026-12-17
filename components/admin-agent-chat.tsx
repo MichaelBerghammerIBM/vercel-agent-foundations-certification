@@ -1,21 +1,11 @@
-"use client";
+"use client"
 
-/**
- * Welcome! This is the chat panel you will edit for the workshop!
- *
- * During the workshop you'll connect it to a real agent: swap the
- * local `useState` for `useChat` from the AI SDK, point the form
- * at `sendMessage`, and render each message's `parts` inside
- * `<ConversationContent>`.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/admin-setup
- */
-import { useState } from "react";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
+import { useChat } from "@ai-sdk/react"
+import { DefaultChatTransport } from "ai"
+import { useState } from "react"
+import type { AdminAgentUIMessage } from "@/lib/admin-agent"
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
 import {
   PromptInput,
   PromptInputBody,
@@ -24,31 +14,62 @@ import {
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
-} from "@/components/ai-elements/prompt-input";
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+} from "@/components/ai-elements/prompt-input"
+import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion"
 
-const SUGGESTIONS = [
-  "Show me low-stock items",
-  "What were yesterday's top sellers?",
-  "Summarize this week's revenue",
-];
+const SUGGESTIONS = ["Show me low-stock items", "What were yesterday's top sellers?", "Summarize this week's revenue"]
+
+const transport = new DefaultChatTransport({ api: "/api/admin/chat" })
 
 export function AdminAgentChat() {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState("")
+  const { messages, sendMessage, status, stop, error } = useChat<AdminAgentUIMessage>({
+    transport,
+  })
 
-  const handleSubmit = (message: PromptInputMessage) => {};
+  const isBusy = status === "submitted" || status === "streaming"
+
+  const send = (text: string) => {
+    if (isBusy || !text.trim()) return
+    sendMessage({ text })
+    setInput("")
+  }
+
+  const handleSubmit = (message: PromptInputMessage) => send(message.text ?? "")
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Conversation className="flex-1">
-        <ConversationContent>{null}</ConversationContent>
+        <ConversationContent>
+          {messages.map((message) => (
+            <Message
+              from={message.role}
+              key={message.id}
+            >
+              <MessageContent>{message.parts.map((part, i) => (part.type === "text" ? <MessageResponse key={i}>{part.text}</MessageResponse> : null))}</MessageContent>
+            </Message>
+          ))}
+          {error && (
+            <p
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              Something went wrong. Please try again.
+            </p>
+          )}
+        </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
 
       <div className="flex flex-col gap-3 border-t p-3">
         <Suggestions>
           {SUGGESTIONS.map((s) => (
-            <Suggestion key={s} suggestion={s} />
+            <Suggestion
+              key={s}
+              suggestion={s}
+              disabled={isBusy}
+              onClick={send}
+            />
           ))}
         </Suggestions>
         <PromptInput onSubmit={handleSubmit}>
@@ -61,10 +82,14 @@ export function AdminAgentChat() {
           </PromptInputBody>
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit status="ready" disabled={!input.trim()} />
+            <PromptInputSubmit
+              status={status}
+              onStop={stop}
+              disabled={!isBusy && !input.trim()}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>
     </div>
-  );
+  )
 }
