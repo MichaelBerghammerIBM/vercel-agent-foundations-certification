@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import { useState } from "react";
 import { ToolPart } from "@/components/chat/tool-part";
 import type { ShoppingAgentUIMessage } from "@/lib/agent";
@@ -24,11 +25,33 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 
+const ACTIVE_RUN_KEY = "active-workflow-run-id";
+
 export function AgentChat() {
   const [input, setInput] = useState("");
 
+  const [transport] = useState(
+    () =>
+      new WorkflowChatTransport<ShoppingAgentUIMessage>({
+        api: "/api/chat",
+        onChatSendMessage: (response) => {
+          const runId = response.headers.get("x-workflow-run-id");
+          if (runId) localStorage.setItem(ACTIVE_RUN_KEY, runId);
+        },
+        onChatEnd: () => localStorage.removeItem(ACTIVE_RUN_KEY),
+        prepareReconnectToStreamRequest: ({ api, ...rest }) => {
+          const runId = localStorage.getItem(ACTIVE_RUN_KEY);
+          if (!runId) throw new Error("No active run to resume");
+          return {
+            ...rest,
+            api: `/api/chat/${encodeURIComponent(runId)}/stream`,
+          };
+        },
+      }),
+  );
+
   const { messages, sendMessage, status, stop, error } =
-    useChat<ShoppingAgentUIMessage>();
+    useChat<ShoppingAgentUIMessage>({ transport });
 
   const isBusy = status === "submitted" || status === "streaming";
 
