@@ -1,4 +1,4 @@
-import { type InferAgentUIMessage, isStepCount, ToolLoopAgent } from "ai"
+import type { InferUITools, UIMessage } from "ai"
 import {
   getAllCategories,
   getProductDetails,
@@ -35,11 +35,13 @@ Safety
 Tone
 - Keep replies short, friendly and easy to read on a small or mobile screen. Use brief sentences and short lists, and skip long preambles.`
 
-export const shoppingAgent = new ToolLoopAgent({
-  model: "openai/gpt-4.1",
-  instructions: SHOPPING_INSTRUCTIONS,
-  tools: { searchProducts, getAllCategories, getProductDetails, returnOrder },
-  stopWhen: isStepCount(6),
-})
+export const SHOPPING_MODEL = "openai/gpt-4.1"
 
-export type ShoppingAgentUIMessage = InferAgentUIMessage<typeof shoppingAgent>
+export const shoppingTools = {
+  searchProducts,
+  getAllCategories,
+  getProductDetails,
+  returnOrder,
+}
+
+export type ShoppingAgentUIMessage = UIMessage<unknown, never, InferUITools<typeof shoppingTools>>

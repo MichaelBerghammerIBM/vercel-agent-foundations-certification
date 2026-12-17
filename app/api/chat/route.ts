@@ -1,6 +1,9 @@
-import { createAgentUIStreamResponse } from "ai"
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow"
+import { createUIMessageStreamResponse, validateUIMessages } from "ai"
+import { start } from "workflow/api"
 import { z } from "zod"
-import { shoppingAgent } from "@/lib/agent"
+import { shoppingTools } from "@/lib/agent"
+import { chatFlow } from "@/lib/workflows/chat-flow"
 
 export const maxDuration = 60
 
@@ -40,17 +43,21 @@ export async function POST(req: Request) {
     return invalid()
   }
 
+  let messages
   try {
-    return await createAgentUIStreamResponse({
-      agent: shoppingAgent,
-      uiMessages: parsed.data.messages,
-      onError: (error) => {
-        console.error("Chat stream error:", error)
-        return "Something went wrong. Please try again."
-      },
+    messages = await validateUIMessages({ messages: parsed.data.messages, tools: shoppingTools })
+  } catch {
+    return invalid()
+  }
+
+  try {
+    const run = await start(chatFlow, [messages])
+    return createUIMessageStreamResponse({
+      stream: run.readable.pipeThrough(createModelCallToUIChunkTransform()),
+      headers: { "x-workflow-run-id": run.runId },
     })
   } catch (error) {
     console.error("Chat request error:", error)
-    return invalid()
+    return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 })
   }
 }

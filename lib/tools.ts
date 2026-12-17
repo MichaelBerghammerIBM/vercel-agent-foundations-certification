@@ -34,6 +34,7 @@ export const searchProducts = tool({
     page: z.number().int().min(1).max(50).default(1).describe("Page number, starting at 1, for 'show more'."),
   }),
   execute: async ({ query, category, limit, page }): Promise<SearchProductsResult> => {
+    "use step"
     try {
       const products = await getProducts({
         search: query || undefined,
@@ -77,6 +78,7 @@ export const getAllCategories = tool({
     "List the store's current product categories (slug, name, product count). Use it when the shopper asks what the store sells, and before filtering searchProducts by category when you don't already know the exact slug.",
   inputSchema: z.object({}),
   execute: async (): Promise<GetAllCategoriesResult> => {
+    "use step"
     try {
       const categories = await getCategories()
       if (categories.length === 0) {
@@ -121,6 +123,7 @@ export const getProductDetails = tool({
       .describe("Product id or slug exactly as returned by searchProducts."),
   }),
   execute: async ({ productId }): Promise<GetProductDetailsResult> => {
+    "use step"
     try {
       const [product, stock] = await Promise.all([
         getProductById(productId),
@@ -185,6 +188,7 @@ export const returnOrder = tool({
     reason: z.string().trim().min(3).max(500).describe("Why the shopper wants to return the order, in their words."),
   }),
   execute: async ({ orderId, reason }): Promise<ReturnOrderResult> => {
+    "use step"
     try {
       const order = await getOrder(orderId)
       if (!RETURNABLE_STATUSES.includes(order.status)) {
